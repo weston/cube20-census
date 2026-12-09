@@ -31,7 +31,7 @@ the project's files; everything the client creates goes in `build/` and `~/.conf
      `--machine NAME` (distinct name per machine when several share a key).
 
 5. **Confirm it works.** After a minute, `tail -n 20 build/contribute.log` should show `coset ... started`.
-   `python3 contribute.py status` shows the user's totals. A coset takes roughly an hour on 16 cores, longer on
+   `python3 contribute.py status` shows the user's totals. A coset takes one to two hours on 16 cores, longer on
    fewer, so the first result appears later.
 
 6. **Tell the user:**

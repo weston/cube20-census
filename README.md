@@ -1,9 +1,10 @@
 # Cube 20 Census
 
-How many Rubik's Cube positions need exactly 16, 17, 18, 19 or 20 moves to solve? Every position can be solved in 20
-moves or fewer (proved in 2010), and the counts for 0 to 15 moves are known exactly, but the rest are only estimates.
-This project computes them exactly, and lists every 20-move position, by splitting the cube's 43 quintillion positions
-into cosets and solving them one by one on volunteered computers.
+Every Rubik's Cube position can be solved in 20 moves or fewer (proved in 2010). Only a tiny fraction need all 20: an
+estimated 490 million of the cube's 43 quintillion positions. Before this project, 102,772,698 of them were known. This
+project finds more of them by solving cosets of positions one by one on volunteered computers, in order of how likely
+they are to contain 20-move positions. So far it has found over 32 million new ones (see the live site for the current
+count).
 
 Live progress: https://weston.github.io/cube20-census/
 
@@ -28,15 +29,17 @@ If someone gave you a key, skip `register` and run `CUBE20_KEY=c20_... python3 c
 in `~/.config/cube20/key`).
 
 * The first `run` compiles the solver and builds a 1.4 GB lookup table in `build/` (a few minutes, once).
-* A coset takes about an hour on a 16-core machine, longer on smaller ones. The solver runs at low priority, so
+* A coset takes one to two hours on a 16-core machine, longer on smaller ones. The solver runs at low priority, so
   the machine stays usable, but it will keep the CPU busy.
 * Ctrl-C stops cleanly: unfinished cosets go back to the queue. Run it again to continue.
 * Several machines can share one key; give each a different `--machine NAME`.
 * `python3 contribute.py status` shows your credited cosets and the project totals.
 
-Results are checked automatically before they count: every reported 20-move position is verified, all previously
-known positions of the coset must be present, and a share of cosets is independently recomputed. New contributors'
-first results are confirmed this way before they are credited.
+Results are checked automatically before they count: every reported position must be a valid position in the right
+coset, all previously known 20-move positions of the coset must be present, the per-distance counts must add up, every
+new 20-move position is proved again on the project's own machines, and a share of cosets is solved twice. New
+contributors' first results are confirmed this way before they are credited, so a name can take a day or two to appear
+on the site.
 
 ## How it works
 
@@ -45,6 +48,20 @@ The cube group is split by Kociemba's subgroup H = <U, D, R2, L2, F2, B2> into 2
 [cube20.org](https://www.cube20.org/)) searches every move sequence of up to 19 moves into a coset, so it learns the
 exact distance of every position in it: positions it never reaches are exactly 20 moves away. Each result carries the
 coset's exact count at every distance and its list of 20-move positions.
+
+A coset takes 20 to 30 CPU-core hours, so all 138.6 million (several billion core-hours) are out of reach. Cosets are
+therefore solved in order of a ranking by how few move sequences lead into them (Tomas Rokicki's idea), which puts
+the cosets richest in 20-move positions first; the queue holds the top 2.9 million.
+
+## Data
+
+Releases on this repository publish the results so far:
+
+* `new_distance20_classes.txt.gz` - every 20-move position found here that is not on the cube20.org list, one per
+  line as `N POSITION`: `POSITION` in Singmaster notation, one representative of its class under the cube's 48
+  symmetries and inversion, and `N` the number of distinct positions in that class.
+* `cosets.tsv.gz` - every solved coset: its rank, coordinates, a move sequence into it, its number of 20-move positions,
+  and the exact number of its positions at each distance 0-20.
 
 ## Credits and thanks
 

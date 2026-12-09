@@ -8,18 +8,22 @@
 
 run options:
   --threads N      solver threads (default: all cores)
-  --lanes N        cosets solved at the same time (default: as many as fit in memory, at most cores/8)
+  --lanes N        cosets solved at the same time (default: as many as fit in memory, at most cores/8);
+                   0 with --verify: verification jobs only
   --machine NAME   name for this machine (default: hostname); use different names for different machines
   --verify         also run verification jobs (needs ~10 GB extra RAM and a 7.8 GB table; only if asked to)
   --once           take one batch of work, finish it, report, and exit
-Key: $CUBE20_KEY, or --key KEY, or ~/.config/cube20/key. Server: $CUBE20_SERVER (default below).
+Key: $CUBE20_KEY, or --key KEY, or ~/.config/cube20/key. Server: $CUBE20_SERVER, else the address published at
+DIRECTORY (so the server can move without a client update), else DEFAULT_SERVER.
 Only Python 3.8+ and a C++ compiler (g++ or clang++) are needed. Nothing is installed outside this folder and
 ~/.config/cube20.
 """
 import argparse, json, os, platform, random, re, shutil, signal, socket, subprocess, sys, time, urllib.error, urllib.request
 
 CLIENT_VERSION = 1
-SERVER = os.environ.get("CUBE20_SERVER", "https://sb-d7311506-b1ac-42c3-8853-a181e1bb1d3b-8082.sail.box")
+DEFAULT_SERVER = "https://sb-d7311506-b1ac-42c3-8853-a181e1bb1d3b-8082.sail.box"
+DIRECTORY = "https://weston.github.io/cube20-census/server.json"
+SERVER = os.environ.get("CUBE20_SERVER")
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOLVER = f"{HERE}/solver"
 BUILD = f"{HERE}/build"
@@ -69,7 +73,7 @@ def arch_flag(cxx):
     return [flag] if probe.returncode == 0 else []
 
 
-def build(verify=False):
+def build(verify=False, solve=True):
     """Compile the solver (and the verification tools) into build/, and generate the solver's table once."""
     os.makedirs(BUILD, exist_ok=True)
     cxx = compiler()
@@ -81,7 +85,7 @@ def build(verify=False):
         subprocess.run([cxx] + flags + ["-o", h, f"{c20}/hcoset3h.cpp", f"{c20}/phase1prune2.cpp", f"{c20}/kocsymm.cpp",
                                         f"{c20}/cubepos.cpp", "-lpthread"], check=True)
     tab = f"{BUILD}/p1p3h.dat"
-    if not os.path.exists(tab) or os.path.getsize(tab) != TABLE_BYTES:
+    if solve and (not os.path.exists(tab) or os.path.getsize(tab) != TABLE_BYTES):
         say("generating the solver's lookup table (1.4 GB, a few minutes, once) ...")
         tmpd = f"{BUILD}/tablegen"  # generated in a scratch dir and moved into place, so a killed run leaves no half table
         shutil.rmtree(tmpd, ignore_errors=True); os.makedirs(tmpd)
@@ -108,11 +112,25 @@ def build(verify=False):
 
 
 # ---------------------------------------------------------------------------------------------------- server
+def server():
+    global SERVER
+    if not SERVER:
+        SERVER = DEFAULT_SERVER
+        try:
+            with urllib.request.urlopen(DIRECTORY, timeout=15) as r:
+                u = json.loads(r.read()).get("api", "")
+            if re.fullmatch(r"https://[A-Za-z0-9.\-]+(:[0-9]+)?/?", u):
+                SERVER = u
+        except Exception:
+            pass
+    return SERVER
+
+
 def api(path, body=None, key=None, timeout=120):
     h = {"Content-Type": "application/json", "User-Agent": f"cube20-client/{CLIENT_VERSION}"}
     if key:
         h["Authorization"] = "Bearer " + key
-    req = urllib.request.Request(SERVER.rstrip("/") + path, data=None if body is None else json.dumps(body).encode(),
+    req = urllib.request.Request(server().rstrip("/") + path, data=None if body is None else json.dumps(body).encode(),
                                  headers=h, method="GET" if body is None else "POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -236,15 +254,17 @@ def cmd_run(a):
     key = load_key(a.key)
     T = a.threads or cores()
     ram = total_ram()
-    lanes = a.lanes or max(1, min(max(1, cores() // 8), int(ram // LANE_RAM) if ram else 1))
-    if ram and ram < LANE_RAM:
+    lanes = a.lanes if a.lanes is not None else max(1, min(max(1, cores() // 8), int(ram // LANE_RAM) if ram else 1))
+    if lanes == 0 and not a.verify:
+        sys.exit("--lanes 0 only makes sense with --verify")
+    if lanes and ram and ram < LANE_RAM:
         say(f"warning: this machine has {ram / GB:.0f} GB RAM; a coset needs about {LANE_RAM / GB:.0f} GB")
-    per = max(1, T // lanes)
+    per = max(1, T // max(1, lanes))
     machine = re.sub(r"[^A-Za-z0-9_.\-]", "-", a.machine or socket.gethostname().split(".")[0])[:40]
-    build(a.verify)
+    build(a.verify, solve=lanes > 0)
     for d in (WORK, SPOOL):
         os.makedirs(d, exist_ok=True)
-    say(f"cube20 client v{CLIENT_VERSION}: machine '{machine}', {lanes} coset(s) at a time x {per} threads"
+    say(f"cube20 client v{CLIENT_VERSION}: server {server()}, machine '{machine}', {lanes} coset(s) at a time x {per} threads"
         + (", verification on" if a.verify else ""))
     stop = {"flag": False, "hard": False}
 
@@ -365,8 +385,10 @@ def cmd_register(a):
 def cmd_status(a):
     s = api("/v1/stats")
     c = s["cosets"]
-    print(f"project: {c['done']:,} cosets done, {c['in_progress']:,} in progress, {c['queued']:,} queued; "
-          f"{s['distance20_positions_found']:,} distance-20 positions found; {s['machines_active']} machines active")
+    done = s.get("all_time", {}).get("cosets", c["done"])
+    new = s.get("new_distance20", {}).get("positions", 0)
+    print(f"project: {done:,} cosets solved, {c['in_progress']:,} in progress, {c['queued']:,} queued; "
+          f"{new:,} new distance-20 positions found; {s['machines_active']} machines active")
     k = a.key or os.environ.get("CUBE20_KEY") or (open(KEYFILE).read().strip() if os.path.exists(KEYFILE) else None)
     if k:
         m = api("/v1/me", None, k)
