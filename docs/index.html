@@ -193,7 +193,8 @@ async function refresh() {
   }
 }
 refresh();
-setInterval(refresh, 60000);
+setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
 </script>
 </body>
 </html>
