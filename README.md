@@ -37,7 +37,8 @@ in `~/.config/cube20/key`).
 
 Results are checked automatically before they count: every reported position must be a valid position in the right
 coset, all previously known 20-move positions of the coset must be present, the per-distance counts must add up, every
-new 20-move position is proved again on the project's own machines, and a share of cosets is solved twice. New
+new 20-move position is re-checked on the project's own machines (a sample with a full optimal-solver proof), and a
+share of cosets is solved twice. New
 contributors' first results are confirmed this way before they are credited, so a name can take a day or two to appear
 on the site.
 

@@ -94,9 +94,9 @@ footer { margin-top: 64px; font-size: 13px; color: var(--ink-3); }
     in order of how likely they are to contain 20-move positions, ranked by how few move sequences lead into them
     (Tomas Rokicki's idea). The queue holds the 2.9 million most promising cosets.</p>
   <p>Results are checked before they count: every reported position must be a valid cube position in the right coset,
-    every previously known 20-move position of that coset must be present, the per-distance counts must add up, a share
-    of cosets is solved twice by different people, and every new 20-move position from a volunteer is proved again on
-    the project's own machines.</p>
+    every previously known 20-move position of that coset must be present, the per-distance counts must add up, every
+    new 20-move position from a volunteer is re-checked on the project's own machines (a sample of them with a full
+    optimal-solver proof), and a share of cosets is solved twice by different people.</p>
 
   <h2>Contribute your computer</h2>
   <p>You need Linux or macOS, Python 3.8+, a C++ compiler, and about 7 GB of free memory per coset. Machines with 16+
