@@ -57,8 +57,10 @@ footer { margin-top: 64px; font-size: 13px; color: var(--ink-3); }
 <main>
   <h1>Counting every Rubik's Cube position</h1>
   <p class="lede">Every one of the 43 quintillion positions of a Rubik's Cube can be solved in 20 moves or fewer. That was
-    proved in 2010. But how many positions need exactly 16, 17, 18, 19 or 20 moves? Nobody knows yet. This project is
-    finding out, one coset at a time, on computers volunteered by people like you.</p>
+    proved in 2010 by Tomas Rokicki, Herbert Kociemba, Morley Davidson and John Dethridge
+    (<a href="https://www.cube20.org/">cube20.org</a>). But how many positions need exactly 16, 17, 18, 19 or 20 moves?
+    Nobody knows yet. This project is finding out, one coset at a time, using Tomas Rokicki's coset solver on computers
+    volunteered by people like you.</p>
 
   <div class="tiles" id="tiles">
     <div class="tile"><div class="v" id="t-done">–</div><div class="l">cosets solved</div></div>
@@ -83,7 +85,7 @@ footer { margin-top: 64px; font-size: 13px; color: var(--ink-3); }
   <h2>How it works</h2>
   <p>The cube's positions split into about 2.2 billion <em>cosets</em> of 19.5 billion positions each (139 million after
     symmetry). A coset solver (Tomas Rokicki's <code>hcoset</code>) finds the exact distance of every position in a coset in
-    about an hour on a 16-core machine. Each solved coset adds its exact counts to the table above and reports every
+    about an hour on a 16-core machine, exactly as it was used for the 2010 proof. Each solved coset adds its exact counts to the table above and reports every
     20-move position it contains. Results are checked automatically: every reported 20-move position is verified,
     known positions must all be present, and a share of cosets is independently recomputed.</p>
 
@@ -96,13 +98,31 @@ python3 contribute.py run</pre>
   <p>Or point your AI coding agent at the repository and ask it to “read AGENTS.md and contribute”.
     Stop any time with Ctrl-C; unfinished work is handed back.</p>
 
+  <h2>Standing on their shoulders</h2>
+  <p>This project only exists because of the work of others, and we are deeply grateful to them.</p>
+  <p><strong>Tomas Rokicki, Herbert Kociemba, Morley Davidson and John Dethridge</strong> proved that God's Number is 20
+    (“The Diameter of the Rubik's Cube Group Is Twenty”, SIAM Journal on Discrete Mathematics, 2013). Their site,
+    <a href="https://www.cube20.org/">cube20.org</a>, is the source of the exact counts for 0–15 moves and the estimates
+    for 16–20 in the table above.</p>
+  <p><strong>Tomas Rokicki</strong> wrote every solver this project runs: the coset solver that does all of the
+    computing, the optimal solver and the two-phase solver used for verification
+    (<a href="https://www.cube20.org/src/">cube20.org/src</a>,
+    <a href="https://github.com/rokicki/cube20src">github.com/rokicki/cube20src</a>). The coset method itself is his.
+    He also maintains the list of
+    <a href="https://www.cube20.org/distance20s/">102,772,698 known 20-move positions</a>, against which every result
+    here is checked.</p>
+  <p><strong>Herbert Kociemba</strong> devised the two-phase algorithm and the subgroup that defines the cosets
+    (<a href="https://kociemba.org/cube.htm">kociemba.org</a>).</p>
+  <p>Any mistakes here are ours, not theirs.</p>
+
   <h2>Contributors</h2>
   <div class="wrap"><table id="who">
     <thead><tr><th>Name</th><th>Cosets solved</th></tr></thead>
     <tbody><tr><td colspan="2" class="small">Loading…</td></tr></tbody>
   </table></div>
 
-  <footer>Live data from the project server, refreshed every minute. Source and results:
+  <footer>Thanks to Tomas Rokicki and the <a href="https://www.cube20.org/">cube20.org</a> team. Live data from the project
+    server, refreshed every minute. Source and results:
     <a href="https://github.com/weston/cube20-census">github.com/weston/cube20-census</a>.</footer>
 </main>
 <script>

@@ -7,6 +7,10 @@ into cosets and solving them one by one on volunteered computers.
 
 Live progress: https://weston.github.io/cube20-census/
 
+This project stands entirely on the work of **Tomas Rokicki, Herbert Kociemba, Morley Davidson and John Dethridge**,
+who proved that God's Number is 20 ([cube20.org](https://www.cube20.org/)), and on Tomas Rokicki's coset solver, which
+does all of the computing here. See [Credits and thanks](#credits-and-thanks).
+
 ## Contribute
 
 Requirements: Linux or macOS, Python 3.8+, a C++ compiler (`g++` or `clang++`), and about 7 GB of free RAM for each
@@ -42,9 +46,32 @@ The cube group is split by Kociemba's subgroup H = <U, D, R2, L2, F2, B2> into 2
 exact distance of every position in it: positions it never reaches are exactly 20 moves away. Each result carries the
 coset's exact count at every distance and its list of 20-move positions.
 
+## Credits and thanks
+
+None of this would be possible without the work of others. Our sincere thanks to:
+
+* **Tomas Rokicki, Herbert Kociemba, Morley Davidson and John Dethridge**, who proved in 2010 that every position of
+  the cube can be solved in 20 moves or fewer ("The Diameter of the Rubik's Cube Group Is Twenty", SIAM Journal on
+  Discrete Mathematics, 2013). Their site, [cube20.org](https://www.cube20.org/), is the home of that result, the exact
+  counts for distances 0-15, and the estimates for 16-20 that this project hopes to pin down.
+* **Tomas Rokicki** for the solvers this project runs: the coset solver `hcoset`, the optimal solver `nxopt`, and the
+  `cubepos`/`kocsymm` cube library and two-phase solver
+  ([cube20.org/src](https://www.cube20.org/src/), [github.com/rokicki/cube20src](https://github.com/rokicki/cube20src)).
+  The coset method, the idea of sorting cosets by how few move sequences reach them, and the tools used for
+  verification are all his. Our only changes are small performance patches (see [solver/README.md](solver/README.md)).
+* **Tomas Rokicki** (with thanks from him to Andrew Skalski for the involutions) for the list of 102,772,698 known
+  distance-20 positions ([cube20.org/distance20s](https://www.cube20.org/distance20s/)). Every result is checked
+  against it: all known positions of a coset must be present.
+* **Herbert Kociemba** for the two-phase algorithm and the subgroup H that defines the cosets
+  ([kociemba.org](https://kociemba.org/cube.htm)).
+* Everyone who contributes computer time.
+
+Any mistakes in this project are ours, not theirs.
+
 ## Files
 
 * `contribute.py` - the client (stdlib Python): builds the solver, fetches work, runs it, reports results.
-* `solver/` - solver sources (`c20`: coset solver and optimal solver; `tp`: two-phase solver used for verification).
+* `solver/` - Tomas Rokicki's solver sources (`c20`: coset solver and optimal solver; `tp`: two-phase solver used for
+  verification); see `solver/README.md`.
 * `docs/` - the public progress page (GitHub Pages).
 * `AGENTS.md` - instructions for AI coding agents asked to set this up.
