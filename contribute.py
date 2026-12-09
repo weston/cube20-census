@@ -221,8 +221,9 @@ def run_verify(item, T):
     cannot solve go to nxopt22, which searches exhaustively."""
     tag = re.sub(r"[^A-Za-z0-9]", "_", item["id"])
     base = f"{WORK}/{tag}"
-    pos = [p for c, p in item["positions"]]
-    cls = [c for c, p in item["positions"]]
+    pos = [x[1] for x in item["positions"]]
+    cls = [x[0] for x in item["positions"]]
+    prove = [x[2] if len(x) > 2 else 1 for x in item["positions"]]  # 0: the twophase screen is enough
     with open(base + ".pos", "w") as f:
         f.write("\n".join(pos) + "\n")
     tp = subprocess.run([f"{BUILD}/twophase", "-t", str(T), "-s", "19", "-M", "400000000"], cwd=BUILD,
@@ -231,8 +232,10 @@ def run_verify(item, T):
         raise RuntimeError("twophase failed: " + (tp.stdout + tp.stderr)[-300:])
     missed = set(x.strip() for x in re.findall(r"^WARNING: missed target for (.*)$", tp.stdout, re.M))
     res, surv = [], []
-    for c, p in zip(cls, pos):
-        if p.strip() in missed:
+    for c, p, pr in zip(cls, pos, prove):
+        if p.strip() in missed and not pr:
+            res.append({"cls": c, "result": "screened"})
+        elif p.strip() in missed:
             surv.append((c, p))
         else:
             res.append({"cls": c, "result": "le19"})
