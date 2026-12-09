@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube 20 Census</title>
+<meta name="description" content="A volunteer computing project counting every Rubik's Cube position by its distance from solved.">
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --ink: #1d1d1b; --ink-2: #55544f; --ink-3: #85837b;
+  --line: #e6e3da; --accent: #2f5bb7; --accent-soft: #e5ecfa; --track: #ecebe5;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413; --surface: #1c1c1a; --ink: #ecebe6; --ink-2: #b5b3aa; --ink-3: #8a887f;
+    --line: #2e2d29; --accent: #8fb0f0; --accent-soft: #22304d; --track: #2a2926;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141413; --surface: #1c1c1a; --ink: #ecebe6; --ink-2: #b5b3aa; --ink-3: #8a887f;
+  --line: #2e2d29; --accent: #8fb0f0; --accent-soft: #22304d; --track: #2a2926;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); }
+main { max-width: 920px; margin: 0 auto; padding: 48px 16px 80px; }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -0.02em; }
+h2 { font-size: 20px; margin: 56px 0 12px; }
+p { margin: 0 0 14px; color: var(--ink-2); max-width: 680px; }
+.lede { font-size: 18px; }
+a { color: var(--accent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 32px 0 8px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.tile .v { font: 600 28px/1.15 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tile .l { color: var(--ink-3); font-size: 13px; margin-top: 4px; }
+.progress { margin: 22px 0 6px; }
+.bar { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); border-radius: 5px; width: 0; transition: width .6s; min-width: 4px; }
+.small { font-size: 13px; color: var(--ink-3); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { text-align: right; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+th { color: var(--ink-3); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+th:first-child, td:first-child { text-align: left; }
+tr:last-child td { border-bottom: 0; }
+td.open { color: var(--accent); font-weight: 600; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; }
+.wrap { overflow-x: auto; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto;
+  font: 13.5px/1.6 var(--mono); color: var(--ink); }
+.status { font-size: 13px; color: var(--ink-3); margin-top: 6px; }
+footer { margin-top: 64px; font-size: 13px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Counting every Rubik's Cube position</h1>
+  <p class="lede">Every one of the 43 quintillion positions of a Rubik's Cube can be solved in 20 moves or fewer. That was
+    proved in 2010. But how many positions need exactly 16, 17, 18, 19 or 20 moves? Nobody knows yet. This project is
+    finding out, one coset at a time, on computers volunteered by people like you.</p>
+
+  <div class="tiles" id="tiles">
+    <div class="tile"><div class="v" id="t-done">–</div><div class="l">cosets solved</div></div>
+    <div class="tile"><div class="v" id="t-20">–</div><div class="l">20-move positions found</div></div>
+    <div class="tile"><div class="v" id="t-day">–</div><div class="l">cosets solved in the last day</div></div>
+    <div class="tile"><div class="v" id="t-mach">–</div><div class="l">machines working now</div></div>
+  </div>
+  <div class="progress">
+    <div class="bar" role="progressbar" aria-label="Cosets solved" id="bar"><div></div></div>
+    <div class="status" id="status">Loading live numbers…</div>
+  </div>
+
+  <h2>Positions by distance from solved</h2>
+  <p>Distances 0–15 were counted exactly by earlier work. Distances 16–20 are only estimates so far
+    (<a href="https://www.cube20.org/">cube20.org</a>); this project computes them exactly. The last column sums the
+    exact counts from cosets solved so far.</p>
+  <div class="wrap"><table id="dist">
+    <thead><tr><th>Moves</th><th>Positions</th><th>Counted here so far</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+
+  <h2>How it works</h2>
+  <p>The cube's positions split into about 2.2 billion <em>cosets</em> of 19.5 billion positions each (139 million after
+    symmetry). A coset solver (Tomas Rokicki's <code>hcoset</code>) finds the exact distance of every position in a coset in
+    about an hour on a 16-core machine. Each solved coset adds its exact counts to the table above and reports every
+    20-move position it contains. Results are checked automatically: every reported 20-move position is verified,
+    known positions must all be present, and a share of cosets is independently recomputed.</p>
+
+  <h2>Contribute your computer</h2>
+  <p>You need Python 3.8+, a C++ compiler, and about 7 GB of free memory per coset. Runs on Linux and macOS.</p>
+  <pre>git clone https://github.com/weston/cube20-census
+cd cube20-census
+python3 contribute.py register YOUR_NAME
+python3 contribute.py run</pre>
+  <p>Or point your AI coding agent at the repository and ask it to “read AGENTS.md and contribute”.
+    Stop any time with Ctrl-C; unfinished work is handed back.</p>
+
+  <h2>Contributors</h2>
+  <div class="wrap"><table id="who">
+    <thead><tr><th>Name</th><th>Cosets solved</th></tr></thead>
+    <tbody><tr><td colspan="2" class="small">Loading…</td></tr></tbody>
+  </table></div>
+
+  <footer>Live data from the project server, refreshed every minute. Source and results:
+    <a href="https://github.com/weston/cube20-census">github.com/weston/cube20-census</a>.</footer>
+</main>
+<script>
+const API = new URLSearchParams(location.search).get("api") || "https://sb-d7311506-b1ac-42c3-8853-a181e1bb1d3b-8082.sail.box";
+const KNOWN = ["1","18","243","3,240","43,239","574,908","7,618,438","100,803,036","1,332,343,288","17,596,479,795",
+  "232,248,063,316","3,063,288,809,012","40,374,425,656,248","531,653,418,284,628","6,989,320,578,825,358",
+  "91,365,146,187,124,313","≈ 1.1 × 10¹⁸","≈ 1.2 × 10¹⁹","≈ 2.9 × 10¹⁹","≈ 1.5 × 10¹⁸","≈ 490,000,000"];
+const TOTAL_COSETS = 138639780;
+const fmt = n => Number(n).toLocaleString("en-US");
+function table(counts) {
+  const tb = document.querySelector("#dist tbody");
+  tb.innerHTML = KNOWN.map((k, d) => {
+    const open = d >= 16;
+    const c = counts ? fmt(counts[String(d)] || 0) : "–";
+    return `<tr><td>${d}${open ? '<span class="tag">open</span>' : ""}</td>` +
+           `<td class="${open ? "open" : ""}">${k}</td><td>${c}</td></tr>`;
+  }).join("");
+}
+async function refresh() {
+  try {
+    const r = await fetch(API.replace(/\/$/, "") + "/v1/stats", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    document.getElementById("t-done").textContent = fmt(s.cosets.done);
+    document.getElementById("t-20").textContent = fmt(s.distance20_positions_found);
+    document.getElementById("t-day").textContent = fmt(s.cosets_last_day);
+    document.getElementById("t-mach").textContent = fmt(s.machines_active);
+    const pct = 100 * s.cosets.done / TOTAL_COSETS;
+    const bar = document.getElementById("bar");
+    bar.firstElementChild.style.width = Math.max(pct, 0.4) + "%";
+    bar.setAttribute("aria-valuenow", pct.toFixed(4));
+    document.getElementById("status").textContent =
+      `${fmt(s.cosets.done)} of ${fmt(TOTAL_COSETS)} coset classes solved (${pct < 0.01 ? pct.toFixed(4) : pct.toFixed(2)}%) · ` +
+      `${fmt(s.cosets.in_progress)} in progress · updated ${new Date(s.updated * 1000).toLocaleTimeString()}`;
+    table(s.distance_counts_in_done_cosets);
+    const who = document.querySelector("#who tbody");
+    who.innerHTML = (s.contributors || []).filter(c => c.cosets > 0).map(c =>
+      `<tr><td>${c.name.replace(/[<>&]/g, "")}</td><td>${fmt(c.cosets)}</td></tr>`).join("") ||
+      '<tr><td colspan="2" class="small">Be the first.</td></tr>';
+  } catch (e) {
+    document.getElementById("status").textContent = "Live numbers are unavailable right now.";
+  }
+}
+table(null);
+refresh();
+setInterval(refresh, 60000);
+</script>
+</body>
+</html>
