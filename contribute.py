@@ -187,13 +187,13 @@ class Job:
     def running(self):
         if self.proc is not None:
             return self.proc.poll() is None
-        try:
-            os.kill(self.pid, 0)
-            return True
-        except (ProcessLookupError, PermissionError):
-            return False
+        # adopted from an earlier run: the pid may belong to another program by now (after a reboot), so look at it
+        r = subprocess.run(["ps", "-o", "command=", "-p", str(self.pid)], capture_output=True, text=True)
+        return self.id in r.stdout
 
     def kill(self):
+        if not self.running():
+            return
         try:
             os.killpg(self.proc.pid if self.proc else self.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
@@ -259,6 +259,8 @@ def run_verify(item, T):
             f.write("\n".join(p for c, p in surv) + "\n")
         nx = subprocess.run([f"{BUILD}/nxopt22", "-t", str(T), "-x", "19", "-"], cwd=BUILD, stdin=open(base + ".surv"),
                             capture_output=True, text=True)
+        if nx.returncode != 0:
+            raise RuntimeError("nxopt22 failed: " + (nx.stdout + nx.stderr)[-300:])
         for k, (c, p) in enumerate(surv, 1):
             if re.search(rf"^Did not solve {k} ", nx.stdout, re.M):
                 res.append({"cls": c, "result": "d20"})
@@ -333,7 +335,7 @@ def cmd_run(a):
                 except Exception:
                     os.remove(f"{SPOOL}/{fn}")
             body = {"machine": machine, "client_version": CLIENT_VERSION, "free": free,
-                    "verify_free": 1 if (a.verify and vjob is None and not stop["flag"]) else 0,
+                    "verify_free": 1 if (a.verify and vjob is None and not stop["flag"] and not (a.once and got_work)) else 0,
                     "active": [j.id for j in jobs], "done": done, "failed": failed, "release": release}
             try:
                 r = api("/v1/next", body, key)
@@ -384,7 +386,7 @@ def cmd_run(a):
             with open(state_file + ".tmp", "w") as f:
                 json.dump({j.id: {"item": j.item, "pid": j.proc.pid if j.proc else j.pid} for j in jobs}, f)
             os.replace(state_file + ".tmp", state_file)
-            if stop["flag"] or (a.once and not jobs and not os.listdir(SPOOL)):
+            if stop["flag"] or (a.once and not jobs and not failed and not os.listdir(SPOOL)):
                 break
             if failed or release:
                 next_call = time.time() + 2
