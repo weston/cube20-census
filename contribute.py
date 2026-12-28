@@ -21,7 +21,7 @@ Only Python 3.8+ and a C++ compiler (g++ or clang++) are needed. Nothing is inst
 import argparse, fcntl, json, os, platform, random, re, shutil, signal, socket, subprocess, sys, time, urllib.error, urllib.request
 
 CLIENT_VERSION = 1
-DEFAULT_SERVER = "https://sb-d7311506-b1ac-42c3-8853-a181e1bb1d3b-8082.sail.box"
+DEFAULT_SERVER = "https://mac-mini-1.tailaa4638.ts.net:8443"
 DIRECTORY = "https://weston.github.io/cube20-census/server.json"
 SERVER = os.environ.get("CUBE20_SERVER")
 HERE = os.path.dirname(os.path.abspath(__file__))
