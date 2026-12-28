@@ -93,10 +93,10 @@ footer { margin-top: 64px; font-size: 13px; color: var(--ink-3); }
     far beyond reach. Instead, cosets are solved
     in order of how likely they are to contain 20-move positions, ranked by how few move sequences lead into them
     (Tomas Rokicki's idea). The queue holds the 2.9 million most promising cosets.</p>
-  <p>Results are checked before they count: every reported position must be a valid cube position in the right coset,
-    every previously known 20-move position of that coset must be present, the per-distance counts must add up, every
-    new 20-move position from a volunteer is re-checked on the project's own machines (a sample of them with a full
-    optimal-solver proof), and a share of cosets is solved twice by different people.</p>
+  <p>A coset counts once two contributors have solved it independently and their results match exactly. Each result is also
+    checked on its own: every reported position must be a valid cube position in the right coset, every previously known
+    20-move position of that coset must be present, and the per-distance counts must add up. If two results differ, a
+    third contributor solves the coset.</p>
 
   <h2>Contribute your computer</h2>
   <p>You need Linux or macOS, Python 3.8+, a C++ compiler, and about 7 GB of free memory per coset. Machines with 16+
@@ -106,8 +106,8 @@ cd cube20-census
 python3 contribute.py register YOUR_NAME
 python3 contribute.py run</pre>
   <p>Or point your AI coding agent at the repository and ask it to “read AGENTS.md and contribute”.
-    Stop any time with Ctrl-C; unfinished work is handed back. Your first few results are double-checked before they are
-    credited, so your name may take a day or two to appear below.</p>
+    Stop any time with Ctrl-C; unfinished work is handed back. Your results are credited
+    once another contributor's result matches, so your name can take a while to appear below.</p>
 
   <h2>The data</h2>
   <p>Every new 20-move position found here, and the exact counts by distance for every solved coset, are published on

@@ -1,0 +1,27 @@
+name: check
+on:
+  push:
+    branches: [main, release-prep]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.8"}  # the oldest version the README promises
+      - run: python3 -m py_compile contribute.py && python3 contribute.py --help
+  selftest:
+    # builds the solver and its table, then compares the per-level counts with the reference values
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 contribute.py selftest

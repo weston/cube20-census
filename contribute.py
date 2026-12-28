@@ -4,7 +4,7 @@
   python3 contribute.py register NAME      get an API key (saved to ~/.config/cube20/key)
   python3 contribute.py run [options]      build the solver if needed, then work until stopped (Ctrl-C)
   python3 contribute.py status             your totals and the project's progress
-  python3 contribute.py selftest           build and run a short solver check (about 5 minutes)
+  python3 contribute.py selftest           build and run a short solver check (a few minutes)
 
 run options:
   --threads N      solver threads (default: all cores)
@@ -18,7 +18,7 @@ DIRECTORY (so the server can move without a client update), else DEFAULT_SERVER.
 Only Python 3.8+ and a C++ compiler (g++ or clang++) are needed. Nothing is installed outside this folder and
 ~/.config/cube20.
 """
-import argparse, json, os, platform, random, re, shutil, signal, socket, subprocess, sys, time, urllib.error, urllib.request
+import argparse, fcntl, json, os, platform, random, re, shutil, signal, socket, subprocess, sys, time, urllib.error, urllib.request
 
 CLIENT_VERSION = 1
 DEFAULT_SERVER = "https://sb-d7311506-b1ac-42c3-8853-a181e1bb1d3b-8082.sail.box"
@@ -34,6 +34,10 @@ GB = 1 << 30
 TABLE_BYTES = 1362493444  # p1p3h.dat
 LANE_RAM = 7 * GB      # one coset in flight: 2.4 GB bitmap + 1.4 GB table + search state (measured peak ~5.6 GB)
 LOGKEEP = re.compile(r"^(Tests at |Prepass at |Leaf filter|Tail:|Completed|tailjob:)")
+
+
+class ServerRefused(Exception):
+    """The server rejected this key or client for good (retrying cannot help)."""
 
 
 def say(*a):
@@ -141,7 +145,7 @@ def api(path, body=None, key=None, timeout=120):
         except Exception:
             msg = ""
         if e.code in (401, 403, 426):
-            sys.exit(f"server says: {msg or e.code}")
+            raise ServerRefused(f"server says: {msg or e.code}")
         raise RuntimeError(f"HTTP {e.code} {msg}")
 
 
@@ -158,6 +162,17 @@ def save_key(k):
     os.makedirs(os.path.dirname(KEYFILE), exist_ok=True)
     fd = os.open(KEYFILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     os.write(fd, (k + "\n").encode()); os.close(fd)
+
+
+def lock_build():
+    """Only one `run` per folder: two would adopt and collect each other's solvers."""
+    os.makedirs(BUILD, exist_ok=True)
+    f = open(f"{BUILD}/run.lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("The client is already running in this folder. Stop it first, or use a second clone.")
+    return f
 
 
 # ---------------------------------------------------------------------------------------------------- solving
@@ -264,6 +279,7 @@ def cmd_run(a):
         say(f"warning: this machine has {ram / GB:.0f} GB RAM; a coset needs about {LANE_RAM / GB:.0f} GB")
     per = max(1, T // max(1, lanes))
     machine = re.sub(r"[^A-Za-z0-9_.\-]", "-", a.machine or socket.gethostname().split(".")[0])[:40]
+    lock = lock_build()  # held (by staying open) until the client exits
     build(a.verify, solve=lanes > 0)
     for d in (WORK, SPOOL):
         os.makedirs(d, exist_ok=True)
@@ -322,6 +338,13 @@ def cmd_run(a):
             try:
                 r = api("/v1/next", body, key)
                 backoff = 5.0
+            except ServerRefused as e:
+                for j in jobs:  # do not leave solvers running with nobody to report their results
+                    j.kill()
+                if os.path.exists(state_file):
+                    os.remove(state_file)
+                lock.close()
+                sys.exit(str(e))
             except (RuntimeError, OSError, ValueError) as e:
                 say("server unreachable, will retry:", str(e)[:200])
                 next_call = time.time() + backoff * (0.5 + random.random())
@@ -426,7 +449,20 @@ def main():
     s = sub.add_parser("status"); s.add_argument("--key")
     sub.add_parser("selftest")
     a = p.parse_args()
-    {"run": cmd_run, "register": cmd_register, "status": cmd_status, "selftest": cmd_selftest}[a.cmd](a)
+    try:
+        {"run": cmd_run, "register": cmd_register, "status": cmd_status, "selftest": cmd_selftest}[a.cmd](a)
+    except ServerRefused as e:
+        sys.exit(str(e))
+    except urllib.error.URLError as e:
+        hint = ""
+        if "CERTIFICATE_VERIFY_FAILED" in str(e.reason):
+            hint = "\nPython cannot find its TLS certificates. On macOS with Python from python.org, run " \
+                   "'Install Certificates.command' in the Python folder in Applications."
+        sys.exit(f"cannot reach the project server: {e.reason}{hint}")
+    except RuntimeError as e:
+        sys.exit(f"server error: {e}")
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"command failed (exit {e.returncode}): {' '.join(map(str, e.cmd))[:300]}")
 
 
 if __name__ == "__main__":
