@@ -4,7 +4,7 @@
   python3 contribute.py register NAME      get an API key (saved to ~/.config/cube20/key)
   python3 contribute.py run [options]      build the solver if needed, then work until stopped (Ctrl-C)
   python3 contribute.py status             your totals and the project's progress
-  python3 contribute.py selftest           build and run a short solver check (a few minutes)
+  python3 contribute.py selftest           build and run a short solver check (5 to 20 minutes)
 
 run options:
   --threads N      solver threads (default: all cores)
@@ -429,7 +429,7 @@ def cmd_selftest(a):
     """Short local run: build, then solve the first levels of one coset and check the per-level counts."""
     build(False)
     os.makedirs(WORK, exist_ok=True)
-    say("running a short solver test (about a minute) ...")
+    say("running a short solver test (a few minutes) ...")
     r = subprocess.run([f"{BUILD}/hcoset3h", "-K", "-t", str(cores()), "-S", "15", "-d", "15", "-L", "20",
                         "-f", f"{WORK}/selftest.sing", "R1U2F3"], cwd=BUILD, capture_output=True, text=True)
     lv = {int(m.group(1)): int(m.group(2)) for m in re.finditer(r"^Tests at (\d+) \d+ in \S+ uniq (\d+)", r.stdout, re.M)}

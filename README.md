@@ -21,7 +21,7 @@ coset solved at the same time (machines with 16+ cores and 16+ GB do the most wo
 git clone https://github.com/weston/cube20-census
 cd cube20-census
 python3 contribute.py register YOUR_NAME   # once: creates your API key (~/.config/cube20/key)
-python3 contribute.py selftest             # optional: builds the solver and checks it (a few minutes)
+python3 contribute.py selftest             # optional: builds the solver and checks it (4 min on 10 cores, 20 on 4)
 python3 contribute.py run                  # works until you stop it with Ctrl-C
 ```
 
