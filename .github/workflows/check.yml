@@ -1,0 +1,33 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    container: python:3.8-slim  # the oldest version the README promises
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile contribute.py && python3 contribute.py --help
+  selftest:
+    # builds the solver and its table, then compares the per-level counts with the reference values
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 contribute.py selftest
+  build-macos:
+    # compile only: GitHub's macOS machines have too little memory for the self-test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -c "import contribute; contribute.build(solve=False)" && test -x build/hcoset3h

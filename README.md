@@ -21,7 +21,7 @@ coset solved at the same time (machines with 16+ cores and 16+ GB do the most wo
 git clone https://github.com/weston/cube20-census
 cd cube20-census
 python3 contribute.py register YOUR_NAME   # once: creates your API key (~/.config/cube20/key)
-python3 contribute.py selftest             # optional: builds the solver and checks it (~3 minutes)
+python3 contribute.py selftest             # optional: builds the solver and checks it (4 min on 10 cores, 20 on 4)
 python3 contribute.py run                  # works until you stop it with Ctrl-C
 ```
 
@@ -35,12 +35,11 @@ in `~/.config/cube20/key`).
 * Several machines can share one key; give each a different `--machine NAME`.
 * `python3 contribute.py status` shows your credited cosets and the project totals.
 
-Results are checked automatically before they count: every reported position must be a valid position in the right
-coset, all previously known 20-move positions of the coset must be present, the per-distance counts must add up, every
-new 20-move position is re-checked on the project's own machines (a sample with a full optimal-solver proof), and a
-share of cosets is solved twice. New
-contributors' first results are confirmed this way before they are credited, so a name can take a day or two to appear
-on the site.
+A coset counts once two contributors have solved it independently and their results match exactly. Before that, each
+result is checked automatically: every reported position must be a valid position in the right coset, all previously
+known 20-move positions of the coset must be present, and the per-distance counts must add up. If two results differ, a
+third contributor solves the coset. Your cosets show as "awaiting confirmation" until someone else's result matches, so
+your name can take a while to appear on the site.
 
 ## How it works
 
@@ -93,3 +92,8 @@ Any mistakes in this project are ours, not theirs.
   verification); see `solver/README.md`.
 * `docs/` - the public progress page (GitHub Pages).
 * `AGENTS.md` - instructions for AI coding agents asked to set this up.
+
+## License
+
+The client, site and documentation are under the [MIT License](LICENSE). The solvers in `solver/` are under the GNU
+General Public License version 3; see the `LICENSE` file in each solver directory.

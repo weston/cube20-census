@@ -4,7 +4,7 @@
   python3 contribute.py register NAME      get an API key (saved to ~/.config/cube20/key)
   python3 contribute.py run [options]      build the solver if needed, then work until stopped (Ctrl-C)
   python3 contribute.py status             your totals and the project's progress
-  python3 contribute.py selftest           build and run a short solver check (about 5 minutes)
+  python3 contribute.py selftest           build and run a short solver check (5 to 20 minutes)
 
 run options:
   --threads N      solver threads (default: all cores)
@@ -18,10 +18,10 @@ DIRECTORY (so the server can move without a client update), else DEFAULT_SERVER.
 Only Python 3.8+ and a C++ compiler (g++ or clang++) are needed. Nothing is installed outside this folder and
 ~/.config/cube20.
 """
-import argparse, json, os, platform, random, re, shutil, signal, socket, subprocess, sys, time, urllib.error, urllib.request
+import argparse, fcntl, json, os, platform, random, re, shutil, signal, socket, subprocess, sys, time, urllib.error, urllib.request
 
 CLIENT_VERSION = 1
-DEFAULT_SERVER = "https://sb-d7311506-b1ac-42c3-8853-a181e1bb1d3b-8082.sail.box"
+DEFAULT_SERVER = "https://mac-mini-1.tailaa4638.ts.net:8443"
 DIRECTORY = "https://weston.github.io/cube20-census/server.json"
 SERVER = os.environ.get("CUBE20_SERVER")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +34,10 @@ GB = 1 << 30
 TABLE_BYTES = 1362493444  # p1p3h.dat
 LANE_RAM = 7 * GB      # one coset in flight: 2.4 GB bitmap + 1.4 GB table + search state (measured peak ~5.6 GB)
 LOGKEEP = re.compile(r"^(Tests at |Prepass at |Leaf filter|Tail:|Completed|tailjob:)")
+
+
+class ServerRefused(Exception):
+    """The server rejected this key or client for good (retrying cannot help)."""
 
 
 def say(*a):
@@ -141,7 +145,7 @@ def api(path, body=None, key=None, timeout=120):
         except Exception:
             msg = ""
         if e.code in (401, 403, 426):
-            sys.exit(f"server says: {msg or e.code}")
+            raise ServerRefused(f"server says: {msg or e.code}")
         raise RuntimeError(f"HTTP {e.code} {msg}")
 
 
@@ -160,6 +164,17 @@ def save_key(k):
     os.write(fd, (k + "\n").encode()); os.close(fd)
 
 
+def lock_build():
+    """Only one `run` per folder: two would adopt and collect each other's solvers."""
+    os.makedirs(BUILD, exist_ok=True)
+    f = open(f"{BUILD}/run.lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("The client is already running in this folder. Stop it first, or use a second clone.")
+    return f
+
+
 # ---------------------------------------------------------------------------------------------------- solving
 class Job:
     def __init__(self, item, proc=None, pid=None):
@@ -172,13 +187,13 @@ class Job:
     def running(self):
         if self.proc is not None:
             return self.proc.poll() is None
-        try:
-            os.kill(self.pid, 0)
-            return True
-        except (ProcessLookupError, PermissionError):
-            return False
+        # adopted from an earlier run: the pid may belong to another program by now (after a reboot), so look at it
+        r = subprocess.run(["ps", "-o", "command=", "-p", str(self.pid)], capture_output=True, text=True)
+        return self.id in r.stdout
 
     def kill(self):
+        if not self.running():
+            return
         try:
             os.killpg(self.proc.pid if self.proc else self.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
@@ -244,6 +259,8 @@ def run_verify(item, T):
             f.write("\n".join(p for c, p in surv) + "\n")
         nx = subprocess.run([f"{BUILD}/nxopt22", "-t", str(T), "-x", "19", "-"], cwd=BUILD, stdin=open(base + ".surv"),
                             capture_output=True, text=True)
+        if nx.returncode != 0:
+            raise RuntimeError("nxopt22 failed: " + (nx.stdout + nx.stderr)[-300:])
         for k, (c, p) in enumerate(surv, 1):
             if re.search(rf"^Did not solve {k} ", nx.stdout, re.M):
                 res.append({"cls": c, "result": "d20"})
@@ -264,6 +281,7 @@ def cmd_run(a):
         say(f"warning: this machine has {ram / GB:.0f} GB RAM; a coset needs about {LANE_RAM / GB:.0f} GB")
     per = max(1, T // max(1, lanes))
     machine = re.sub(r"[^A-Za-z0-9_.\-]", "-", a.machine or socket.gethostname().split(".")[0])[:40]
+    lock = lock_build()  # held (by staying open) until the client exits
     build(a.verify, solve=lanes > 0)
     for d in (WORK, SPOOL):
         os.makedirs(d, exist_ok=True)
@@ -317,11 +335,18 @@ def cmd_run(a):
                 except Exception:
                     os.remove(f"{SPOOL}/{fn}")
             body = {"machine": machine, "client_version": CLIENT_VERSION, "free": free,
-                    "verify_free": 1 if (a.verify and vjob is None and not stop["flag"]) else 0,
+                    "verify_free": 1 if (a.verify and vjob is None and not stop["flag"] and not (a.once and got_work)) else 0,
                     "active": [j.id for j in jobs], "done": done, "failed": failed, "release": release}
             try:
                 r = api("/v1/next", body, key)
                 backoff = 5.0
+            except ServerRefused as e:
+                for j in jobs:  # do not leave solvers running with nobody to report their results
+                    j.kill()
+                if os.path.exists(state_file):
+                    os.remove(state_file)
+                lock.close()
+                sys.exit(str(e))
             except (RuntimeError, OSError, ValueError) as e:
                 say("server unreachable, will retry:", str(e)[:200])
                 next_call = time.time() + backoff * (0.5 + random.random())
@@ -361,7 +386,7 @@ def cmd_run(a):
             with open(state_file + ".tmp", "w") as f:
                 json.dump({j.id: {"item": j.item, "pid": j.proc.pid if j.proc else j.pid} for j in jobs}, f)
             os.replace(state_file + ".tmp", state_file)
-            if stop["flag"] or (a.once and not jobs and not os.listdir(SPOOL)):
+            if stop["flag"] or (a.once and not jobs and not failed and not os.listdir(SPOOL)):
                 break
             if failed or release:
                 next_call = time.time() + 2
@@ -404,7 +429,7 @@ def cmd_selftest(a):
     """Short local run: build, then solve the first levels of one coset and check the per-level counts."""
     build(False)
     os.makedirs(WORK, exist_ok=True)
-    say("running a short solver test (about a minute) ...")
+    say("running a short solver test (a few minutes) ...")
     r = subprocess.run([f"{BUILD}/hcoset3h", "-K", "-t", str(cores()), "-S", "15", "-d", "15", "-L", "20",
                         "-f", f"{WORK}/selftest.sing", "R1U2F3"], cwd=BUILD, capture_output=True, text=True)
     lv = {int(m.group(1)): int(m.group(2)) for m in re.finditer(r"^Tests at (\d+) \d+ in \S+ uniq (\d+)", r.stdout, re.M)}
@@ -426,7 +451,20 @@ def main():
     s = sub.add_parser("status"); s.add_argument("--key")
     sub.add_parser("selftest")
     a = p.parse_args()
-    {"run": cmd_run, "register": cmd_register, "status": cmd_status, "selftest": cmd_selftest}[a.cmd](a)
+    try:
+        {"run": cmd_run, "register": cmd_register, "status": cmd_status, "selftest": cmd_selftest}[a.cmd](a)
+    except ServerRefused as e:
+        sys.exit(str(e))
+    except urllib.error.URLError as e:
+        hint = ""
+        if "CERTIFICATE_VERIFY_FAILED" in str(e.reason):
+            hint = "\nPython cannot find its TLS certificates. On macOS with Python from python.org, run " \
+                   "'Install Certificates.command' in the Python folder in Applications."
+        sys.exit(f"cannot reach the project server: {e.reason}{hint}")
+    except RuntimeError as e:
+        sys.exit(f"server error: {e}")
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"command failed (exit {e.returncode}): {' '.join(map(str, e.cmd))[:300]}")
 
 
 if __name__ == "__main__":

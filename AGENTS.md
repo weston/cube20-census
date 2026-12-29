@@ -19,7 +19,7 @@ the project's files; everything the client creates goes in `build/` and `~/.conf
    * Otherwise ask the user what name to show on the contributor list, then run
      `python3 contribute.py register "THAT NAME"`. Names are public; 1-40 letters, digits, spaces, `_ . -`.
 
-3. **Self-test** (builds the solver and its 1.4 GB table, then checks it; a few minutes):
+3. **Self-test** (builds the solver and its 1.4 GB table, then checks it; about 4 minutes on 10 cores, up to 20 on 4):
    `python3 contribute.py selftest`. It must end with `selftest OK`. If the build fails, report the compiler error to
    the user rather than editing the sources.
 
